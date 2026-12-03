@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { itemTier, groupItems, parseItemDataset } from '../lib/items.js';
+import { itemTier, groupItems, parseItemDataset, detectItemSet } from '../lib/items.js';
 
 test('TFTable artifact and emblem tier boundaries differ', () => {
   assert.equal(itemTier(0.6, 'artifacts'), 'good');
@@ -22,6 +22,13 @@ test('grouping excludes conditional pairs, keeps best three and essentials', () 
   assert.deepEqual(tiers.op[0].comps.map(c => c.comp_id), ['4','3','2']);
   assert.equal(tiers.essential[0].id, 'b');
   assert.deepEqual(tiers.unplayable.map(c => c.id), ['c']);
+});
+test('set number is read from both emblem id formats, else the manifest', () => {
+  assert.equal(detectItemSet(['DA_18_Fae_Emblem'], null), '18');
+  assert.equal(detectItemSet(['DA_KDA19_Emblem', 'DA_Jazz19_Emblem'], null), '19');
+  assert.equal(detectItemSet(['DA_A18_Emblem', 'DA_B19_Emblem'], { 'entity-units': 'set19/x.json' }), '19');
+  assert.equal(detectItemSet(['Other'], { 'entity-units': 'set19/x.json' }), '19');
+  assert.throws(() => detectItemSet(['Other'], null));
 });
 test('changed or missing embedded datasets fail explicitly', () => {
   assert.throws(() => parseItemDataset('<html>Unavailable</html>'));

@@ -1,12 +1,10 @@
+import { copyText, element, portrait } from './ui.js';
+import { encodePieces } from './builder-core.js';
+import { showUnits } from './units.js';
+import { showBuilder } from './builder.js';
+
 const sources = { metatft: 'MetaTFT', academy: 'TFT Academy', qq: 'LOL QQ' };
 const tiers = ['SS', 'S', 'A'];
-const status = document.getElementById('copy-status');
-function element(tag, text, className) {
-  const node = document.createElement(tag);
-  if (text) node.textContent = text;
-  if (className) node.className = className;
-  return node;
-}
 function card(comp) {
   const li = element('li', '', 'tier-item');
   const header = element('div', '', 'comp-header');
@@ -17,26 +15,28 @@ function card(comp) {
   comp.units.forEach(unit => {
     const tile = element('span', '', 'unit');
     if (unit.icon) tile.append(portrait(unit.icon, unit.name));
-    tile.append(element('span', unit.name)); units.append(tile);
+    const items = element('span', '', 'unit-items');
+    (unit.items || []).forEach(item => {
+      const icon = portrait(item.icon, item.name, 18);
+      icon.title = item.name; items.append(icon);
+    });
+    tile.append(items, element('span', unit.name)); units.append(tile);
   });
   const button = element('button', '복사', 'copy-btn');
   button.setAttribute('aria-label', `${comp.name} 팀코드 복사`);
   button.title = comp.teamCode ? '팀코드 복사' : comp.codeReason;
   button.disabled = !comp.teamCode;
-  meta.append(button); header.append(meta);
+  const open = element('a', '빌더', 'copy-btn');
+  open.href = `#builder/${encodePieces(comp.units.map(u => ({ id: u.id, items: (u.items || []).map(i => i.id) })))}`;
+  open.title = '팀 빌더에서 열기';
+  open.setAttribute('aria-label', `${comp.name} 팀 빌더에서 열기`);
+  meta.append(button, open); header.append(meta);
   li.append(header, units);
   if (comp.teamCode) {
     button.addEventListener('click', async () => {
-      try {
-        await navigator.clipboard.writeText(comp.teamCode);
-        status.textContent = `${comp.name} 팀코드를 복사했습니다. 게임의 팀 플래너에 붙여넣으세요.`;
-        button.textContent = '완료';
-        setTimeout(() => { button.textContent = '복사'; }, 2000);
-        const message = status.textContent;
-        setTimeout(() => { if (status.textContent === message) status.textContent = ''; }, 4000);
-      } catch {
-        status.textContent = '클립보드 접근이 제한되었습니다. 브라우저의 클립보드 권한을 확인해주세요.';
-      }
+      if (!await copyText(comp.teamCode, `${comp.name} 팀코드를 복사했습니다. 게임의 팀 플래너에 붙여넣으세요.`)) return;
+      button.textContent = '완료';
+      setTimeout(() => { button.textContent = '복사'; }, 2000);
     });
   } else li.append(element('p', comp.codeReason, 'comp-note'));
   if (comp.omitted?.length) li.append(element('p', '팀코드에서 소환물은 제외됩니다.', 'comp-note'));
@@ -72,12 +72,6 @@ async function load(source) {
 }
 Promise.allSettled(Object.keys(sources).map(load));
 
-function portrait(src, name) {
-  const img = element('img');
-  img.src = src; img.alt = name; img.loading = 'lazy'; img.width = 40; img.height = 40;
-  img.addEventListener('error', () => { img.hidden = true; });
-  return img;
-}
 const itemPanel = document.getElementById('items-view');
 let itemData, itemRequest;
 async function showItems(type) {
@@ -169,16 +163,21 @@ async function showRecentWins(refresh = false) {
   }
 }
 function navigate() {
-  const view = ['#artifacts', '#emblems', '#recent-wins'].includes(location.hash) ? location.hash.slice(1) : 'comps';
+  const [name, payload] = location.hash.slice(1).split(/\/(.*)/s);
+  const view = ['artifacts', 'emblems', 'recent-wins', 'units', 'builder'].includes(name) ? name : 'comps';
   document.getElementById('comps-view').hidden = view !== 'comps';
   itemPanel.hidden = !['artifacts', 'emblems'].includes(view);
   winsPanel.hidden = view !== 'recent-wins';
+  document.getElementById('units-view').hidden = view !== 'units';
+  document.getElementById('builder-view').hidden = view !== 'builder';
   document.querySelectorAll('[data-view]').forEach(link => {
     const active = link.dataset.view === view;
     link.classList.toggle('active', active);
     if (active) link.setAttribute('aria-current', 'page'); else link.removeAttribute('aria-current');
   });
   if (view === 'recent-wins') showRecentWins();
+  else if (view === 'units') showUnits();
+  else if (view === 'builder') showBuilder(payload);
   else if (view !== 'comps') showItems(view);
 }
 window.addEventListener('hashchange', navigate);
