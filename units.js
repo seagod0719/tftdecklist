@@ -1,5 +1,6 @@
-import { element, loadCatalog, portrait } from './ui.js';
+import { element, loadCatalog, pageHero, portrait } from './ui.js';
 
+const hero = () => pageHero('유닛 통계', '순방률은 4등 안에 든 비율입니다. 유닛 이름을 누르면 등수별 비율과 추천 아이템이 열립니다.');
 const view = document.getElementById('units-view');
 const percent = value => `${(value * 100).toFixed(1)}%`;
 const columns = [
@@ -70,14 +71,14 @@ function detailRow(unit, items) {
 }
 
 export async function showUnits() {
-  view.replaceChildren(element('h2', '유닛 통계'), element('p', '통계를 불러오는 중…', 'source-status'));
+  view.replaceChildren(hero(), element('p', '통계를 불러오는 중…', 'source-status'));
   let data;
   try {
     data = await loadCatalog();
   } catch (error) {
     const retry = element('button', '다시 시도', 'retry-btn');
     retry.addEventListener('click', showUnits);
-    view.replaceChildren(element('h2', '유닛 통계'), element('p', `불러오기 실패: ${error.message}`, 'source-status'), retry);
+    view.replaceChildren(hero(), element('p', `불러오기 실패: ${error.message}`, 'source-status'), retry);
     return;
   }
   const items = new Map(data.items.map(i => [i.id, i]));
@@ -145,7 +146,7 @@ export async function showUnits() {
   link.href = 'https://www.metatft.com/units'; link.target = '_blank'; link.rel = 'noopener noreferrer';
   const meta = data.statsError ? [data.set, data.statsError] : [data.set, data.patch && `패치 ${data.patch}`, '최근 3일', '플래티넘 이상 랭크',
     `플레이 기록 ${data.boards.toLocaleString('ko-KR')}개`, data.updatedAt && `원본 갱신 ${new Date(data.updatedAt).toLocaleString('ko-KR')}`];
-  view.replaceChildren(element('h2', '유닛 통계'), element('p', meta.filter(Boolean).join(' · '), 'source-status'),
-    element('p', '순방률은 4등 안에 든 비율입니다. 유닛 이름을 누르면 등수별 비율과 추천 아이템이 열립니다. 추천 아이템은 전체 랭크 기록 기준입니다.', 'source-status'),
+  view.replaceChildren(hero(), element('p', meta.filter(Boolean).join(' · '), 'source-status'),
+    element('p', '추천 아이템은 전체 랭크 기록 기준입니다.', 'source-status'),
     link, toolbar, wrap);
 }

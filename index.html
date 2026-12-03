@@ -4,294 +4,103 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>TFT 메타 애그리게이터</title>
-  <style>
-    * {
-      box-sizing: border-box;
-      margin: 0;
-      padding: 0;
-      font-family: -apple-system, BlinkMacSystemFont, "Pretendard", sans-serif;
-    }
-
-    body {
-      display: flex;
-      min-height: 100vh;
-      background-color: #f5f5f5;
-      color: #333;
-    }
-
-    /* 좌측 사이드바 영역 */
-    .sidebar {
-      width: 240px;
-      background-color: #fff;
-      border-right: 2px solid #000; /* 스케치 느낌 살리기 */
-      padding: 20px 0;
-      display: flex;
-      flex-direction: column;
-      position: sticky;
-      top: 0;
-      height: 100vh;
-    }
-
-    .sidebar h1 {
-      font-size: 20px;
-      text-align: center;
-      margin-bottom: 40px;
-      padding: 0 20px;
-    }
-
-    .menu-item {
-      padding: 15px 24px;
-      font-size: 16px;
-      font-weight: 600;
-      cursor: pointer;
-      border-left: 4px solid transparent;
-      transition: background-color 0.2s;
-    }
-
-    .menu-item:hover, .menu-item.active {
-      background-color: #f0f0f0;
-      border-left-color: #222;
-    }
-
-    /* 우측 메인 콘텐츠 영역 */
-    .main-content {
-      flex: 1;
-      padding: 20px;
-      display: grid;
-      grid-template-columns: repeat(3, 1fr); /* 정확히 3등분 */
-      gap: 2px; /* 검은색 경계선 효과를 위한 여백 */
-      background-color: #000; /* 바탕을 검은색으로 깔고 */
-    }
-
-    /* 각각의 사이트 컬럼 */
-    .column {
-      background-color: #fff; /* 내부를 하얗게 채워 경계선 만들기 */
-      padding: 20px;
-      display: flex;
-      flex-direction: column;
-      gap: 30px;
-    }
-
-    .site-title {
-      text-align: center;
-      font-size: 18px;
-      font-weight: bold;
-      padding: 15px;
-      border: 2px solid #000;
-      margin-bottom: 20px;
-    }
-
-    /* 티어 리스트 영역 */
-    .tier-section h3 {
-      font-size: 18px;
-      font-weight: 700;
-      margin-bottom: 15px;
-      color: #222;
-      display: flex;
-      align-items: center;
-      gap: 8px;
-    }
-
-    .tier-list {
-      list-style: none;
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-    }
-
-    .tier-item {
-      padding: 12px;
-      background-color: #f9f9f9;
-      border: 1px solid #ddd;
-      border-radius: 6px;
-      font-size: 14px;
-    }
-    /* 덱 항목 내부 레이아웃 */
-    .tier-item {
-      padding: 12px;
-      background-color: #f9f9f9;
-      border: 1px solid #ddd;
-      border-radius: 6px;
-      font-size: 14px;
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-    }
-
-    .comp-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      font-weight: 700;
-    }
-
-    .comp-units {
-      font-size: 12px;
-      color: #666;
-      line-height: 1.4;
-      word-break: keep-all;
-    }
-
-    /* 복사 버튼 */
-    .copy-btn {
-      padding: 4px 10px;
-      font-size: 11px;
-      background-color: #222;
-      color: #fff;
-      border: none;
-      border-radius: 4px;
-      cursor: pointer;
-      white-space: nowrap;
-      transition: background-color 0.2s;
-    }
-
-    .copy-btn:hover {
-      background-color: #555;
-    }
-    a { color: inherit; text-decoration: none; }
-    .sidebar { flex-shrink: 0; }
-    .sidebar-note { padding: 16px 24px; font-size: 12px; color: #666; line-height: 1.6; }
-    .main-content { min-width: 0; grid-template-columns: repeat(3, minmax(0, 1fr)); }
-    .column { min-width: 0; gap: 22px; }
-    .site-title { margin-bottom: 0; }
-    .source-status { font-size: 12px; color: #666; line-height: 1.6; overflow-wrap: anywhere; }
-    .comp-header { flex-wrap: wrap; gap: 8px; line-height: 1.5; }
-    .comp-units { display: flex; flex-wrap: wrap; gap: 5px; }
-    .unit { border: 1px solid #ddd; border-radius: 4px; padding: 3px 5px; background: #fff; }
-    [hidden] { display: none !important; }
-    .comp-meta { display: inline-flex; gap: 6px; align-items: center; white-space: nowrap; }
-    .copy-btn { padding: 3px 6px; font-size: 10px; }
-    .unit { display: flex; flex-direction: column; align-items: center; width: 57px; text-align: center; gap: 4px; font-size: 10px; }
-    .unit img { object-fit: cover; border-radius: 4px; }
-    .unit { width: 62px; padding: 4px 3px; }
-    .unit-items { display: flex; justify-content: center; gap: 1px; min-height: 18px; }
-    .unit-items img { width: 18px; height: 18px; border-radius: 3px; background: #222; }
-    #items-view { flex: 1; min-width: 0; padding: 24px; background: #fff; }
-    #items-view > * { margin-bottom: 18px; }
-    #recent-wins-view { flex: 1; min-width: 0; padding: 24px; background: #fff; }
-    #recent-wins-view > * { margin-bottom: 18px; }
-    .win-count { font-size: 16px; font-weight: 700; color: #493ed4; }
-    .item-tier h3 { margin: 24px 0 12px; }
-    .item-tier.op h3 { color: #987300; }
-    .item-tier.good h3 { color: #493ed4; }
-    .item-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; }
-    .item-heading, .recommendation { display: flex; align-items: center; gap: 10px; }
-    .recommendation { font-size: 12px; line-height: 1.5; }
-    .recommendation img { width: 28px; height: 28px; }
-    .item-heading img, .recommendation img { border-radius: 5px; object-fit: cover; }
-    #copy-status:not(:empty) { position: fixed; bottom: 16px; left: 16px; max-width: 360px; background: #222; color: white; border-radius: 6px; z-index: 10; }
-    .copy-btn:disabled { opacity: .45; cursor: not-allowed; }
-    .comp-note { font-size: 11px; color: #666; overflow-wrap: anywhere; }
-    .source-link { text-decoration: underline; font-size: 12px; }
-    .retry-btn { margin-left: 8px; padding: 3px 8px; cursor: pointer; }
-    /* 유닛 통계 */
-    .page { flex: 1; min-width: 0; padding: 24px; background: #fff; }
-    .page h2 { margin-bottom: 8px; }
-    .cost-1 { --cost: #8a8f98; } .cost-2 { --cost: #1f9d55; } .cost-3 { --cost: #2b7de9; } .cost-4 { --cost: #b03bd1; } .cost-5 { --cost: #d99a00; } .cost-7 { --cost: #e2571e; }
-    .toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 14px 0; }
-    .toolbar input, .toolbar select { padding: 7px 10px; border: 1px solid #bbb; border-radius: 6px; font-size: 14px; background: #fff; }
-    .btn { padding: 7px 12px; border: 1px solid #bbb; border-radius: 6px; background: #fff; font-size: 13px; cursor: pointer; color: #222; }
-    .btn:hover:not(:disabled) { background: #f0f0f0; }
-    .btn[aria-pressed="true"] { background: #222; border-color: #222; color: #fff; }
-    .btn[aria-pressed="true"]:hover { background: #444; }
-    .btn:disabled { opacity: .45; cursor: not-allowed; }
-    :is(.btn, .hex, .pool-unit, .item-pick, .slot, .sort-btn, .row-btn):focus-visible { outline: 3px solid #493ed4; outline-offset: 1px; }
-    .table-wrap { overflow-x: auto; border: 1px solid #ddd; border-radius: 8px; }
-    .stats-table { width: 100%; min-width: 760px; border-collapse: collapse; font-size: 14px; }
-    .stats-table th, .stats-table td { padding: 8px 12px; text-align: right; border-bottom: 1px solid #eee; white-space: nowrap; font-variant-numeric: tabular-nums; }
-    .stats-table th { background: #f5f5f5; }
-    .stats-table :is(th, td):is(:first-child, .left) { text-align: left; }
-    .stats-table tbody tr:last-child td { border-bottom: 0; }
-    .sort-btn { border: 0; background: none; font: inherit; font-weight: 700; cursor: pointer; color: inherit; }
-    .row-btn { display: flex; align-items: center; gap: 10px; border: 0; background: none; font: inherit; color: inherit; cursor: pointer; text-align: left; }
-    .row-btn img { border: 2px solid var(--cost); border-radius: 6px; object-fit: cover; }
-    .row-btn small { display: block; color: #666; font-size: 11px; }
-    .mini-items { display: flex; gap: 3px; flex-wrap: wrap; }
-    .mini-items img { border-radius: 4px; background: #222; }
-    .detail td { background: #fafafa; white-space: normal; text-align: left !important; }
-    .detail-grid { display: flex; flex-wrap: wrap; gap: 28px; padding: 6px 0; }
-    .detail h4 { font-size: 12px; margin-bottom: 8px; color: #444; }
-    .bars { display: flex; align-items: flex-end; gap: 6px; }
-    .bars div { width: 38px; text-align: center; font-size: 11px; color: #555; }
-    .bars i { display: block; background: #493ed4; border-radius: 3px 3px 0 0; margin: 2px 0; }
-    .bars .low i { background: #b9b9c6; }
-    /* 팀 빌더 */
-    .builder { display: grid; grid-template-columns: 190px minmax(0, 1fr) 300px; gap: 20px; align-items: start; }
-    .builder h3 { font-size: 15px; margin-bottom: 10px; }
-    .trait-list { list-style: none; display: flex; flex-direction: column; gap: 5px; }
-    .trait { display: flex; gap: 8px; align-items: center; padding: 5px 8px; border-radius: 6px; background: #f3f3f3; color: #777; font-size: 13px; }
-    .trait b { min-width: 26px; text-align: center; padding: 2px 0; border-radius: 4px; background: #ddd; color: #555; }
-    .trait span { flex: 1; } .trait small { font-size: 11px; }
-    .trait.on { color: #222; font-weight: 600; }
-    .trait.style-1 b { background: #a0683a; color: #fff; } .trait.style-3 b { background: #7d8b99; color: #fff; } .trait.style-4 b { background: #d9a400; color: #fff; }
-    .trait.style-5 b { background: #6a4de0; color: #fff; } .trait.style-6 b { background: #e2571e; color: #fff; }
-    .board { background: #23262f; border-radius: 10px; padding: 14px 10px 30px; container-type: inline-size; overflow: hidden; }
-    .board-row { --w: min(92px, 12.4cqw); display: flex; justify-content: center; gap: calc(var(--w) * .05); margin-bottom: calc(var(--w) * -.2); }
-    .board-row:nth-child(odd) { transform: translateX(calc(var(--w) * -.2625)); } .board-row:nth-child(even) { transform: translateX(calc(var(--w) * .2625)); }
-    .hex { position: relative; width: var(--w); height: calc(var(--w) * 1.15); padding: 0; border: 0; background: none; cursor: pointer; border-radius: 8px; }
-    .hex-face { position: absolute; inset: 0; clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); background: #3a3f4c; }
-    .hex.filled .hex-face { background: var(--cost); }
-    .hex-face img { position: absolute; inset: 3px; width: calc(100% - 6px); height: calc(100% - 6px); object-fit: cover; clip-path: inherit; }
-    .hex.drop .hex-face { background: #6f78a0; } .hex.selected .hex-face { background: #fff; }
-    .hex-stars { position: absolute; top: -2px; left: 0; right: 0; text-align: center; font-size: clamp(8px, 2cqw, 13px); color: #ffd84d; text-shadow: 0 0 3px #000, 0 0 3px #000; z-index: 1; }
-    .hex-name { position: absolute; left: 0; right: 0; bottom: 24%; text-align: center; font-size: clamp(8px, 1.7cqw, 11px); color: #fff; text-shadow: 0 0 3px #000, 0 0 3px #000, 0 0 3px #000; white-space: nowrap; overflow: hidden; }
-    .hex-items { position: absolute; left: 0; right: 0; bottom: 2px; display: flex; justify-content: center; gap: 1px; z-index: 1; }
-    .hex-items img { width: 27%; height: auto; aspect-ratio: 1; border-radius: 3px; background: #222; }
-    .pool { display: flex; flex-wrap: wrap; gap: 6px; max-height: 360px; overflow-y: auto; padding: 2px; }
-    .pool-unit { width: 62px; padding: 3px; border: 2px solid var(--cost); border-radius: 7px; background: #fff; cursor: grab; font-size: 10px; color: #333; display: flex; flex-direction: column; align-items: center; gap: 2px; }
-    .pool-unit img { border-radius: 4px; object-fit: cover; }
-    .panel { border: 1px solid #ddd; border-radius: 8px; padding: 14px; background: #fafafa; font-size: 13px; }
-    .slots { display: flex; gap: 6px; margin: 10px 0; }
-    .slot { width: 40px; height: 40px; padding: 0; border: 1px dashed #aaa; border-radius: 6px; background: #fff; cursor: pointer; overflow: hidden; font-size: 10px; }
-    .slot:disabled { cursor: default; }
-    .item-picks { display: grid; grid-template-columns: repeat(auto-fill, minmax(40px, 1fr)); gap: 5px; max-height: 330px; overflow-y: auto; padding: 2px; margin-top: 8px; }
-    .item-pick { aspect-ratio: 1; padding: 0; border: 1px solid #ccc; border-radius: 6px; background: #222; color: #fff; font-size: 9px; overflow: hidden; cursor: pointer; }
-    .item-pick img, .slot img { width: 100%; height: 100%; display: block; }
-    .item-pick:disabled { opacity: .3; cursor: not-allowed; }
-    .panel h4 { font-size: 12px; color: #555; margin-top: 12px; }
-    @media (max-width: 1280px) { .builder { grid-template-columns: 170px minmax(0, 1fr); } .builder .side { grid-column: 1 / -1; } }
-    @media (max-width: 760px) { .page { padding: 16px; } .builder { grid-template-columns: minmax(0, 1fr); } .builder .center { order: -1; } .builder .side { order: 0; } }
-    @media (max-width: 1100px) { .sidebar { width: 170px; } .main-content { padding: 6px; } .column { padding: 12px; } }
-    @media (max-width: 760px) { body { display: block; } .sidebar { position: static; width: 100%; height: auto; border-right: 0; } .sidebar h1 { margin-bottom: 12px; } .main-content { grid-template-columns: 1fr; } }
-  </style>
+  <script>
+    // Apply a saved choice before rendering so light mode never flashes dark.
+    try {
+      if (localStorage.getItem('tft-theme') === 'light') {
+        document.documentElement.dataset.theme = 'light';
+      }
+    } catch (_) { /* Browsing without storage permission still works. */ }
+  </script>
+  <link rel="stylesheet" href="/theme.css">
+  <link rel="stylesheet" href="/tools.css">
 </head>
 <body>
+  <div class="theme-switch" role="group" aria-label="화면 테마 선택">
+    <button type="button" class="theme-option" data-theme-option="light"
+      aria-label="화이트 모드" aria-pressed="false" title="화이트 모드">
+      <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="12" r="4"/>
+        <path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/>
+      </svg>
+    </button>
+    <button type="button" class="theme-option" data-theme-option="dark"
+      aria-label="다크 모드" aria-pressed="true" title="다크 모드">
+      <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M20.98 13.09A9 9 0 0 1 10.91 3.02 9 9 0 1 0 20.98 13.09Z"/>
+      </svg>
+    </button>
+  </div>
 
-  <!-- 사이드바 -->
+  <!-- 탐색 메뉴 -->
   <aside class="sidebar">
-    <h1>TFT ALL-IN-ONE</h1>
-    <a class="menu-item active" href="#comps" data-view="comps">덱리스트</a>
-    <a class="menu-item" href="#recent-wins" data-view="recent-wins">최근 우승 TOP 5</a>
-    <a class="menu-item" href="#artifacts" data-view="artifacts">유물 티어</a>
-    <a class="menu-item" href="#emblems" data-view="emblems">상징 티어</a>
-    <a class="menu-item" href="#units" data-view="units">유닛 통계</a>
-    <a class="menu-item" href="#builder" data-view="builder">팀 빌더</a>
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">T</span>
+      <div>
+        <h1>TFT ALL-IN-ONE</h1>
+        <span class="brand-caption">META COMPANION</span>
+      </div>
+    </div>
+    <span class="sidebar-label">DASHBOARD</span>
+    <nav aria-label="주요 메뉴">
+      <a class="menu-item active" href="#comps" data-view="comps"><span class="menu-symbol" aria-hidden="true">▦</span>덱리스트</a>
+      <a class="menu-item" href="#recent-wins" data-view="recent-wins"><span class="menu-symbol" aria-hidden="true">★</span>최근 우승 TOP 5</a>
+      <a class="menu-item" href="#artifacts" data-view="artifacts"><span class="menu-symbol" aria-hidden="true">◇</span>유물 티어</a>
+      <a class="menu-item" href="#emblems" data-view="emblems"><span class="menu-symbol" aria-hidden="true">⬡</span>상징 티어</a>
+    </nav>
+    <span class="sidebar-label">TOOLS</span>
+    <nav aria-label="도구">
+      <a class="menu-item" href="#units" data-view="units"><span class="menu-symbol" aria-hidden="true">▤</span>유닛 통계</a>
+      <a class="menu-item" href="#builder" data-view="builder"><span class="menu-symbol" aria-hidden="true">✚</span>팀 빌더</a>
+    </nav>
+    <div class="sidebar-bottom">
+      <p class="sidebar-note">여러 사이트의 메타를 한눈에.</p>
+      <p class="sidebar-footer">TACTICS, SIMPLIFIED.</p>
+    </div>
     <p class="sidebar-note" id="copy-status" role="status" aria-live="polite"></p>
   </aside>
 
-  <!-- 메인 영역 (3단 분할) -->
+  <!-- 메인 영역 (반응형 소스별 카드) -->
   <main class="main-content" id="comps-view">
+    <header class="page-hero">
+      <div>
+        <p class="eyebrow">YOUR META OVERVIEW</p>
+        <h2>메타 덱 한눈에 보기</h2>
+        <p class="page-description">세 사이트의 추천 덱을 비교하고, 원하는 팀 구성을 바로 복사하세요.</p>
+      </div>
+      <div class="hero-actions">
+        <span class="hero-badge">LIVE META TRACKER</span>
+        <button type="button" class="retry-btn comps-refresh-btn" id="comps-refresh-btn" aria-controls="metatft-ss-list academy-ss-list dakgg-s-list">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M20 11a8 8 0 1 0-2.34 5.66"/><path d="M20 4v7h-7"/>
+          </svg>
+          <span>새로고침</span>
+        </button>
+        <p class="comps-refresh-time" id="comps-refresh-time" role="status" aria-live="polite">마지막 확인: 조회 중…</p>
+        <p class="comps-refresh-hint">원본 수집 시각은 각 사이트에 표시 · 5분 캐시</p>
+      </div>
+    </header>
     
     <!-- 1. MetaTFT 컬럼 -->
     <div class="column">
       <div class="site-title">MetaTFT</div>
       
       <div class="tier-section">
-        <h3><span style="color: #ff4e50;">SS</span> 리스트</h3>
+        <h3><span class="tier-mark tier-ss">SS</span> 리스트</h3>
         <ul class="tier-list" id="metatft-ss-list">
           <li class="tier-item">로딩 중...</li>
         </ul>
       </div>
       
       <div class="tier-section">
-        <h3><span style="color: #f9a826;">S</span> 리스트</h3>
+        <h3><span class="tier-mark tier-s">S</span> 리스트</h3>
         <ul class="tier-list" id="metatft-s-list">
           <li class="tier-item">로딩 중...</li>
         </ul>
       </div>
 
       <div class="tier-section">
-        <h3><span style="color: #4a90e2;">A</span> 리스트</h3>
+        <h3><span class="tier-mark tier-a">A</span> 리스트</h3>
         <ul class="tier-list" id="metatft-a-list">
           <li class="tier-item">로딩 중...</li>
         </ul>
@@ -303,48 +112,48 @@
       <div class="site-title">TFT Academy</div>
       
       <div class="tier-section">
-        <h3><span style="color: #ff4e50;">SS</span> 리스트</h3>
+        <h3><span class="tier-mark tier-ss">SS</span> 리스트</h3>
         <ul class="tier-list" id="academy-ss-list">
           <li class="tier-item">로딩 중...</li>
         </ul>
       </div>
       
       <div class="tier-section">
-        <h3><span style="color: #f9a826;">S</span> 리스트</h3>
+        <h3><span class="tier-mark tier-s">S</span> 리스트</h3>
         <ul class="tier-list" id="academy-s-list">
           <li class="tier-item">로딩 중...</li>
         </ul>
       </div>
 
       <div class="tier-section">
-        <h3><span style="color: #4a90e2;">A</span> 리스트</h3>
+        <h3><span class="tier-mark tier-a">A</span> 리스트</h3>
         <ul class="tier-list" id="academy-a-list">
           <li class="tier-item">로딩 중...</li>
         </ul>
       </div>
     </div>
 
-    <!-- 3. LOL QQ 컬럼 -->
+    <!-- 3. DAK.GG 메타 통계 컬럼 -->
     <div class="column">
-      <div class="site-title">LOL QQ</div>
+      <div class="site-title">DAK.GG · 롤체지지</div>
       
       <div class="tier-section">
-        <h3><span style="color: #ff4e50;">SS</span> 리스트</h3>
-        <ul class="tier-list" id="qq-ss-list">
+        <h3><span class="tier-mark tier-s">S</span> 리스트</h3>
+        <ul class="tier-list" id="dakgg-s-list">
           <li class="tier-item">로딩 중...</li>
         </ul>
       </div>
       
       <div class="tier-section">
-        <h3><span style="color: #f9a826;">S</span> 리스트</h3>
-        <ul class="tier-list" id="qq-s-list">
+        <h3><span class="tier-mark tier-a">A</span> 리스트</h3>
+        <ul class="tier-list" id="dakgg-a-list">
           <li class="tier-item">로딩 중...</li>
         </ul>
       </div>
 
       <div class="tier-section">
-        <h3><span style="color: #4a90e2;">A</span> 리스트</h3>
-        <ul class="tier-list" id="qq-a-list">
+        <h3><span class="tier-mark tier-b">B</span> 리스트</h3>
+        <ul class="tier-list" id="dakgg-b-list">
           <li class="tier-item">로딩 중...</li>
         </ul>
       </div>
@@ -352,9 +161,30 @@
 
   </main>
 <main id="items-view" hidden></main>
-<main id="recent-wins-view" hidden aria-live="polite"></main>
+<main id="recent-wins-view" hidden aria-live="polite">
+  <header class="page-hero">
+    <div>
+      <p class="eyebrow">YOUR META OVERVIEW</p>
+      <h2>최근 우승 TOP 5</h2>
+      <p class="page-description">롤체지지의 최근 우승 덱을 분석한 결과입니다.</p>
+    </div>
+    <div class="hero-actions">
+      <span class="hero-badge">LIVE WIN TRACKER</span>
+      <button type="button" class="retry-btn comps-refresh-btn" id="wins-refresh-btn" aria-controls="recent-wins-content">
+        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M20 11a8 8 0 1 0-2.34 5.66"/><path d="M20 4v7h-7"/>
+        </svg>
+        <span>새로고침</span>
+      </button>
+      <p class="comps-refresh-time" id="wins-refresh-time" role="status" aria-live="polite">마지막 확인: 조회 전</p>
+      <p class="comps-refresh-hint">원본 수집 시각은 아래에 표시 · 5분 캐시</p>
+    </div>
+  </header>
+  <div id="recent-wins-content"></div>
+</main>
 <main id="units-view" class="page" hidden></main>
 <main id="builder-view" class="page" hidden></main>
+<script type="module" src="/theme-toggle.js"></script>
 <script type="module" src="/app.js"></script>
 </body>
 </html>

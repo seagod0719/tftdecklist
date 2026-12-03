@@ -1,6 +1,7 @@
-import { announce, copyText, element, loadCatalog, portrait } from './ui.js';
+import { announce, copyText, element, loadCatalog, pageHero, portrait } from './ui.js';
 import { COLS, MAX_ITEMS, ROWS, boardFromTeamCode, boardPieces, cleanItems, countTraits, decodePieces, emptyBoard, encodePieces, firstFreeSlot, indexCatalog, makePiece, placePieces, teamCode } from './builder-core.js';
 
+const hero = () => pageHero('팀 빌더', '유닛을 누르거나 끌어서 배치하세요. 맨 윗줄이 앞줄입니다. 배치는 이 브라우저에 자동 저장됩니다.');
 const view = document.getElementById('builder-view');
 const STORE = 'tft-builder-v1';
 const GROUPS = [['recommend', '추천'], ['craft', '일반'], ['emblem', '상징'], ['artifact', '유물'], ['radiant', '찬란한']];
@@ -211,12 +212,12 @@ function build() {
     dropdown('특성', [['', '모든 특성'], ...data.traits.filter(t => !t.unique).sort((a, b) => a.name.localeCompare(b.name, 'ko')).map(t => [t.id, t.name])], 'trait'));
   const center = element('section', '', 'center'); center.append(parts.board, parts.summary, tools, parts.pool);
   const grid = element('div', '', 'builder'); grid.append(parts.traits, center, parts.panel);
-  view.replaceChildren(element('h2', '팀 빌더'), element('p', `${data.set} · 유닛을 누르거나 끌어서 배치하세요. 맨 윗줄이 앞줄입니다. 배치는 이 브라우저에 자동 저장됩니다.`, 'source-status'), actions, grid);
+  view.replaceChildren(hero(), element('p', data.set, 'source-status'), actions, grid);
   drawPool(); draw();
 }
 
 export async function showBuilder(payload) {
-  view.replaceChildren(element('h2', '팀 빌더'), element('p', '유닛 정보를 불러오는 중…', 'source-status'));
+  view.replaceChildren(hero(), element('p', '유닛 정보를 불러오는 중…', 'source-status'));
   try {
     const fresh = await loadCatalog();
     if (fresh !== data) {
@@ -227,7 +228,7 @@ export async function showBuilder(payload) {
   } catch (error) {
     const retry = element('button', '다시 시도', 'retry-btn');
     retry.addEventListener('click', () => showBuilder(payload));
-    view.replaceChildren(element('h2', '팀 빌더'), element('p', `불러오기 실패: ${error.message}`, 'source-status'), retry);
+    view.replaceChildren(hero(), element('p', `불러오기 실패: ${error.message}`, 'source-status'), retry);
     return;
   }
   if (payload) {

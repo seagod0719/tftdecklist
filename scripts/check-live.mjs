@@ -2,11 +2,11 @@ import assert from 'node:assert/strict';
 import { loadSource } from '../lib/sources.js';
 import { loadItems } from '../lib/items.js';
 import { loadCatalog } from '../lib/catalog.js';
-await Promise.all(['metatft', 'academy', 'qq'].map(async source => {
+await Promise.all(['metatft', 'academy', 'dakgg'].map(async source => {
   const data = await loadSource(source);
   assert.ok(data.comps.length, `${source}: empty response`);
   for (const comp of data.comps) {
-    assert.ok(['SS', 'S', 'A'].includes(comp.tier));
+    assert.ok((source === 'dakgg' ? ['S', 'A', 'B'] : ['SS', 'S', 'A']).includes(comp.tier));
     assert.ok(comp.units.length);
     if (comp.teamCode) assert.match(comp.teamCode, new RegExp(`^02[0-9a-f]{30}${data.set}$`));
     else assert.ok(comp.codeReason);

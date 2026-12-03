@@ -4,10 +4,11 @@ import { sourceHandler } from '../lib/sources.js';
 import itemsHandler from '../lib/items.js';
 import recentWinsHandler from '../lib/recent-wins.js';
 import catalogHandler from '../lib/catalog.js';
-const staticFiles = { '/': ['index.html', 'text/html'], '/index.html': ['index.html', 'text/html'], ...Object.fromEntries(['app.js', 'ui.js', 'units.js', 'builder.js', 'builder-core.js'].map(f => [`/${f}`, [f, 'text/javascript']])) };
+const staticFiles = { '/': ['index.html', 'text/html'], '/index.html': ['index.html', 'text/html'], '/app.js': ['app.js', 'text/javascript'], '/theme.css': ['theme.css', 'text/css'], '/theme-toggle.js': ['theme-toggle.js', 'text/javascript'], '/tools.css': ['tools.css', 'text/css'],
+  ...Object.fromEntries(['ui.js', 'units.js', 'builder.js', 'builder-core.js'].map(f => [`/${f}`, [f, 'text/javascript']])) };
 createServer(async (req, res) => {
   const path = new URL(req.url, 'http://localhost').pathname;
-  const source = path.match(/^\/api\/(metatft|academy|qq|items|recent-wins|catalog)$/)?.[1];
+  const source = path.match(/^\/api\/(metatft|academy|dakgg|qq|items|recent-wins|catalog)$/)?.[1];
   if (source) {
     res.status = code => { res.statusCode = code; return res; };
     res.json = value => { res.setHeader('Content-Type', 'application/json; charset=utf-8'); res.end(JSON.stringify(value)); };

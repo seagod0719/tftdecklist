@@ -10,6 +10,12 @@ export function portrait(src, name, size = 40) {
   img.addEventListener('error', () => { img.hidden = true; });
   return img;
 }
+export function pageHero(title, description) {
+  const hero = element('header', '', 'page-hero'), box = element('div');
+  box.append(element('p', 'TFT TOOLS', 'eyebrow'), element('h2', title), element('p', description, 'page-description'));
+  hero.append(box);
+  return hero;
+}
 const status = document.getElementById('copy-status');
 let statusTimer;
 export function announce(message) {
