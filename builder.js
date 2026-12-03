@@ -1,12 +1,12 @@
 import { announce, copyText, element, loadCatalog, pageHero, portrait } from './ui.js';
 import { COLS, MAX_ITEMS, ROWS, boardFromTeamCode, boardPieces, cleanItems, countTraits, decodePieces, emptyBoard, encodePieces, firstFreeSlot, indexCatalog, makePiece, placePieces, teamCode } from './builder-core.js';
 
-const hero = () => pageHero('팀 빌더', '유닛을 누르거나 끌어서 배치하세요. 맨 윗줄이 앞줄입니다. 배치는 이 브라우저에 자동 저장됩니다.');
+const hero = () => pageHero('팀 빌더', '유닛과 아이템을 누르거나 끌어서 넣으세요. 맨 윗줄이 앞줄입니다. 배치는 이 브라우저에 자동 저장됩니다.');
 const view = document.getElementById('builder-view');
 const STORE = 'tft-builder-v1';
 const GROUPS = [['recommend', '추천'], ['craft', '일반'], ['emblem', '상징'], ['artifact', '유물'], ['radiant', '찬란한']];
-let data, index, board = emptyBoard(), selected = null, history = [], drag = null;
-const filter = { search: '', cost: '', trait: '', group: 'recommend' };
+let data, index, board = emptyBoard(), selected = null, held = null, history = [], drag = null;
+const filter = { search: '', cost: '', trait: '', group: 'craft', item: '' };
 const parts = {};
 
 function save() {
@@ -36,11 +36,25 @@ function move(from, to) {
   change(next, to);
 }
 function remove(slot) { change(board.map((p, i) => i === slot ? null : p), null); }
-function addItem(id) {
-  const piece = board[selected];
-  const items = cleanItems([...piece.items, id], index.units.get(piece.id), index);
-  if (items.length === piece.items.length) return announce('같은 특성의 상징은 다시 넣을 수 없습니다.');
-  patchPiece(selected, { items });
+function equip(slot, id) {
+  const piece = board[slot], item = index.items.get(id);
+  if (!piece) return announce('아이템은 유닛이 있는 칸에 놓으세요.');
+  const unit = index.units.get(piece.id);
+  const items = cleanItems([...piece.items, id], unit, index);
+  if (items.length === piece.items.length) {
+    return announce(piece.items.length >= MAX_ITEMS ? `${unit.name}의 아이템 칸이 가득 찼습니다.` : `${unit.name}: 이미 그 특성이 있어 넣을 수 없습니다. (${item.name})`);
+  }
+  held = null;
+  // Keep the current selection: dropping on another unit must not redirect the next click.
+  change(board.map((p, i) => i === slot ? { ...p, items } : p));
+  announce(`${unit.name} 아이템 추가: ${item.name}`);
+}
+// With a unit selected the item goes straight in; otherwise it waits for a unit.
+function pickItem(id) {
+  if (selected !== null) return equip(selected, id);
+  held = held === id ? null : id;
+  if (held) announce(`${index.items.get(id).name}: 넣을 유닛을 누르세요.`);
+  draw();
 }
 
 function drawBoard() {
@@ -72,19 +86,21 @@ function hex(slot) {
     node.addEventListener('contextmenu', event => { event.preventDefault(); remove(slot); });
   }
   node.addEventListener('click', () => {
+    if (held && piece) return equip(slot, held);
     if (!piece && selected !== null) return move(selected, slot);
     selected = piece && slot !== selected ? slot : null; draw();
   });
   node.addEventListener('keydown', event => {
     if (['Delete', 'Backspace'].includes(event.key) && piece) { event.preventDefault(); remove(slot); }
   });
-  node.addEventListener('dragover', event => { if (drag) { event.preventDefault(); node.classList.add('drop'); } });
+  node.addEventListener('dragover', event => { if (drag && (!drag.item || piece)) { event.preventDefault(); node.classList.add('drop'); } });
   node.addEventListener('dragleave', () => node.classList.remove('drop'));
   node.addEventListener('drop', event => {
     event.preventDefault();
     if (!drag) return;
     const source = drag; drag = null;
-    if (source.unit) addUnit(source.unit, slot); else move(source.from, slot);
+    if (source.item) { node.classList.remove('drop'); equip(slot, source.item); }
+    else if (source.unit) addUnit(source.unit, slot); else move(source.from, slot);
   });
   node.addEventListener('dragend', () => { drag = null; });
   return node;
@@ -113,7 +129,7 @@ function drawSummary() {
 function drawPanel() {
   const panel = parts.panel;
   if (selected === null) {
-    panel.replaceChildren(element('h3', '유닛 설정'), element('p', '배치판의 유닛을 누르면 별 등급과 아이템을 바꿀 수 있습니다. 그 상태로 빈 칸을 누르면 옮겨집니다. 끌어서 옮기거나, 오른쪽 클릭 또는 Delete 키로 뺄 수도 있습니다.', 'source-status'));
+    panel.replaceChildren(element('h3', '유닛 설정'), element('p', '배치판의 유닛을 누르면 별 등급과 아이템을 바꿀 수 있습니다. 그 상태로 빈 칸을 누르면 옮겨집니다. 오른쪽 클릭이나 Delete 키로 뺄 수 있습니다.', 'source-status'));
     return;
   }
   const slot = selected, piece = board[slot], unit = index.units.get(piece.id);
@@ -134,24 +150,50 @@ function drawPanel() {
     } else { node.disabled = true; node.setAttribute('aria-label', '빈 아이템 칸'); }
     slots.append(node);
   }
-  const tabs = element('div', '', 'toolbar');
-  tabs.append(...GROUPS.map(([group, label]) => {
-    const node = button(label, () => { filter.group = group; drawPanel(); });
-    node.setAttribute('aria-pressed', String(filter.group === group));
-    return node;
-  }));
-  const picks = element('div', '', 'item-picks');
-  const list = filter.group === 'recommend' ? unit.items.map(id => index.items.get(id)).filter(Boolean) : data.items.filter(i => i.group === filter.group);
-  picks.append(...list.map(item => {
-    const node = element('button', '', 'item-pick');
-    node.append(itemIcon(item, node)); node.title = item.name; node.setAttribute('aria-label', item.name);
-    node.disabled = piece.items.length >= MAX_ITEMS || Boolean(item.trait && unit.traits.includes(item.trait));
-    node.addEventListener('click', () => addItem(item.id));
-    return node;
-  }));
+  const fill = button('추천 아이템 채우기', () => patchPiece(slot, { items: cleanItems([...piece.items, ...unit.items.filter(id => !piece.items.includes(id))], unit, index) }));
+  fill.disabled = piece.items.length >= MAX_ITEMS || !unit.items.length;
+  const clear = button('아이템 모두 빼기', () => patchPiece(slot, { items: [] }));
+  clear.disabled = !piece.items.length;
+  const itemTools = element('div', '', 'toolbar'); itemTools.append(fill, clear);
   panel.replaceChildren(element('h3', unit.name),
     element('p', `${unit.cost}코스트 · ${unit.traits.map(t => index.traits.get(t)?.name).filter(Boolean).join(' · ')}`, 'source-status'),
-    stars, element('h4', '아이템 (누르면 빠집니다)'), slots, tabs, list.length ? picks : element('p', '추천 아이템 자료가 없습니다.', 'source-status'));
+    stars, element('h4', '아이템 (누르면 빠집니다)'), slots, itemTools);
+}
+
+function drawItems() {
+  const piece = selected === null ? null : board[selected], unit = piece && index.units.get(piece.id);
+  const focused = parts.items.contains(document.activeElement) ? document.activeElement.dataset.key : null;
+  const scroll = parts.picks.scrollTop, shown = parts.picks.dataset.list;
+  // Recommendations belong to a unit, so that tab needs one selected.
+  const group = filter.group === 'recommend' && !unit ? 'craft' : filter.group;
+  parts.tabs.replaceChildren(...GROUPS.map(([id, label]) => {
+    const node = button(label, () => { filter.group = id; filter.item = parts.itemSearch.value = ''; drawItems(); });
+    node.dataset.key = `tab-${id}`;
+    node.setAttribute('aria-pressed', String(!filter.item.trim() && group === id));
+    if (id === 'recommend') { node.disabled = !unit; node.title = unit ? `${unit.name} 추천 아이템` : '유닛을 선택하면 볼 수 있습니다.'; }
+    return node;
+  }));
+  const text = filter.item.trim().toLowerCase();
+  const list = text ? data.items.filter(i => i.group !== 'other' && i.name.toLowerCase().includes(text))
+    : group === 'recommend' ? unit.items.map(id => index.items.get(id)).filter(Boolean) : data.items.filter(i => i.group === group);
+  parts.picks.dataset.list = text || (group === 'recommend' ? unit.id : group);
+  parts.picks.replaceChildren(...list.map(item => {
+    const node = element('button', '', 'item-pick');
+    const icon = itemIcon(item, node); icon.draggable = false;
+    node.append(icon); node.title = item.name; node.setAttribute('aria-label', item.name);
+    node.dataset.key = item.id;
+    node.setAttribute('aria-pressed', String(held === item.id));
+    node.draggable = true;
+    node.addEventListener('dragstart', event => { drag = { item: item.id }; event.dataTransfer.setData('text/plain', item.name); });
+    node.addEventListener('dragend', () => { drag = null; });
+    node.addEventListener('click', () => pickItem(item.id));
+    return node;
+  }));
+  if (!list.length) parts.picks.append(element('p', text ? '찾는 아이템이 없습니다.' : '추천 아이템 자료가 없습니다.', 'source-status'));
+  parts.picks.scrollTop = shown === parts.picks.dataset.list ? scroll : 0;
+  parts.itemHint.textContent = held ? `${index.items.get(held).name}: 넣을 유닛을 누르세요. 다시 누르면 취소됩니다.`
+    : unit ? `아이템을 누르면 선택한 유닛(${unit.name})에 들어갑니다.` : '아이템을 유닛 위로 끌어다 놓거나, 아이템을 누른 뒤 유닛을 누르세요.';
+  if (focused) [...parts.items.querySelectorAll('[data-key]')].find(n => n.dataset.key === focused)?.focus({ preventScroll: true });
 }
 function itemIcon(item, holder) {
   const icon = portrait(item.icon, item.name, 40);
@@ -179,7 +221,7 @@ function drawPool() {
   }));
   if (!list.length) parts.pool.append(element('p', '조건에 맞는 유닛이 없습니다.', 'source-status'));
 }
-function draw() { drawBoard(); drawTraits(); drawSummary(); drawPanel(); }
+function draw() { drawBoard(); drawTraits(); drawSummary(); drawPanel(); drawItems(); }
 
 function button(label, action) { const node = element('button', label, 'btn'); node.addEventListener('click', action); return node; }
 function dropdown(label, options, key) {
@@ -189,8 +231,17 @@ function dropdown(label, options, key) {
   return node;
 }
 function build() {
-  Object.assign(filter, { search: '', cost: '', trait: '' });
-  parts.traits = element('section'); parts.board = element('div', '', 'board'); parts.panel = element('section', '', 'panel side');
+  Object.assign(filter, { search: '', cost: '', trait: '', item: '' });
+  held = null;
+  parts.traits = element('section'); parts.board = element('div', '', 'board'); parts.panel = element('section', '', 'panel');
+  parts.items = element('section', '', 'panel'); parts.tabs = element('div', '', 'toolbar'); parts.picks = element('div', '', 'item-picks');
+  parts.itemHint = element('p', '', 'source-status'); parts.itemHint.setAttribute('aria-live', 'polite');
+  parts.itemSearch = element('input'); parts.itemSearch.type = 'search'; parts.itemSearch.placeholder = '아이템 이름 검색'; parts.itemSearch.setAttribute('aria-label', '아이템 이름 검색');
+  parts.itemSearch.addEventListener('input', () => { filter.item = parts.itemSearch.value; drawItems(); });
+  const itemTools = element('div', '', 'toolbar'); itemTools.append(parts.itemSearch);
+  parts.items.append(element('h3', '아이템'), parts.itemHint, itemTools, parts.tabs, parts.picks);
+  parts.items.addEventListener('keydown', event => { if (event.key === 'Escape' && held) { held = null; draw(); } });
+  const side = element('div', '', 'side'); side.append(parts.panel, parts.items);
   parts.pool = element('div', '', 'pool'); parts.summary = element('p', '', 'source-status'); parts.summary.setAttribute('aria-live', 'polite');
   parts.copy = button('팀코드 복사', () => { const { code } = teamCode(board, index); if (code) copyText(code, '팀코드를 복사했습니다. 게임의 팀 플래너에 붙여넣으세요.'); });
   parts.share = button('공유 링크 복사', () => copyText(`${location.origin}${location.pathname}#builder/${encodePieces(boardPieces(board))}`, '배치·별·아이템이 담긴 공유 링크를 복사했습니다.'));
@@ -211,7 +262,7 @@ function build() {
   tools.append(search, dropdown('코스트', [['', '모든 코스트'], ...costs.map(c => [String(c), `${c}코스트`])], 'cost'),
     dropdown('특성', [['', '모든 특성'], ...data.traits.filter(t => !t.unique).sort((a, b) => a.name.localeCompare(b.name, 'ko')).map(t => [t.id, t.name])], 'trait'));
   const center = element('section', '', 'center'); center.append(parts.board, parts.summary, tools, parts.pool);
-  const grid = element('div', '', 'builder'); grid.append(parts.traits, center, parts.panel);
+  const grid = element('div', '', 'builder'); grid.append(parts.traits, center, side);
   view.replaceChildren(hero(), element('p', data.set, 'source-status'), actions, grid);
   drawPool(); draw();
 }

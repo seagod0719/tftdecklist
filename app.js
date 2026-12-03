@@ -125,6 +125,15 @@ function portrait(src, name, size = 40) {
   img.addEventListener('error', () => { img.hidden = true; });
   return img;
 }
+// Rank within the tab, not the raw value, so one extreme item cannot flatten the colors.
+// Hue runs blue (lowest) - green - yellow - red (highest).
+// Values that read the same on screen must share a color.
+function shownStrength(value) { return Number(value.toFixed(2)); }
+function strengthHue(value, sorted) {
+  const steps = [...new Set(sorted)];
+  const rank = steps.length > 1 ? steps.indexOf(shownStrength(value)) / (steps.length - 1) : 1;
+  return Math.round(215 - 210 * rank);
+}
 const itemPanel = document.getElementById('items-view');
 let itemData, itemRequest;
 async function showItems(type) {
@@ -144,6 +153,13 @@ async function showItems(type) {
     itemPanel.replaceChildren(element('h2', type === 'artifacts' ? '유물 티어' : '상징 티어'), link,
       element('p', `${itemData.set} · 원본 갱신 ${new Date(itemData.updatedAt).toLocaleString('ko-KR')}`, 'source-status'),
       element('p', '아이템과 덱의 조합 강도입니다. 원본 기본 보기처럼 전용 증강 덱은 제외합니다.', 'source-status'));
+    const strengths = Object.values(itemData.tabs[type]).flat().flatMap(row => row.comps.map(comp => comp.strength)).filter(Number.isFinite).map(shownStrength).sort((a, b) => a - b);
+    if (strengths.length) {
+      const legend = element('div', '', 'strength-legend');
+      const bar = element('i'); bar.setAttribute('aria-hidden', 'true');
+      legend.append(element('span', `강도 낮음 ${strengths[0].toFixed(2)}`), bar, element('span', `높음 ${strengths.at(-1).toFixed(2)}`));
+      itemPanel.append(legend);
+    }
     const labels = { essential: 'Essential · 필수', op: 'OP · 최상', good: 'Good · 강력', normal: 'Normal · 보통', unplayable: 'Unplayable · 비추천' };
     for (const [tier, label] of Object.entries(labels)) {
       const rows = itemData.tabs[type][tier];
@@ -158,7 +174,12 @@ async function showItems(type) {
         row.comps.forEach(comp => {
           const recommendation = element('div', '', 'recommendation');
           if (comp.carrierIcon) recommendation.append(portrait(comp.carrierIcon, comp.carrier));
-          recommendation.append(element('span', `${comp.name} · ${comp.carrier}${Number.isFinite(comp.strength) ? ` · 강도 ${comp.strength.toFixed(2)}` : ''}`));
+          recommendation.append(element('span', `${comp.name} · ${comp.carrier}`, 'recommendation-name'));
+          if (Number.isFinite(comp.strength)) {
+            const badge = element('span', `강도 ${comp.strength.toFixed(2)}`, 'strength');
+            badge.style.setProperty('--hue', strengthHue(comp.strength, strengths));
+            recommendation.append(badge);
+          }
           card.append(recommendation);
         });
         grid.append(card);

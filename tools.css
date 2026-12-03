@@ -79,9 +79,37 @@ html[data-theme="light"] .btn[aria-pressed="true"] { color: #fff; }
 .item-pick { aspect-ratio: 1; padding: 0; overflow: hidden; border: 1px solid var(--line); border-radius: 8px; background: #0a1120; color: #fff; font-size: 9px; cursor: pointer; }
 .item-pick img, .slot img { display: block; width: 100%; height: 100%; }
 .item-pick:disabled { opacity: .3; cursor: not-allowed; }
-@media (max-width: 1350px) { .builder { grid-template-columns: 170px minmax(0, 1fr); } .builder .side { grid-column: 1 / -1; } }
+.builder .side { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.builder .side .toolbar { margin: 10px 0 0; }
+.builder .side .toolbar input { flex: 1; }
+.item-pick { cursor: grab; }
+.item-pick[aria-pressed="true"] { outline: 3px solid var(--gold); outline-offset: 1px; }
+@media (max-width: 1350px) { .builder { grid-template-columns: 170px minmax(0, 1fr); } .builder .side { grid-column: 1 / -1; order: 0; } }
 @media (max-width: 760px) {
   .page { padding: 25px 13px 42px; }
   .builder { grid-template-columns: minmax(0, 1fr); }
   .builder .center { order: -1; }
+}
+
+/* Item strength: --hue is set per badge from its rank in the tab. */
+.recommendation-name { flex: 1; min-width: 0; }
+.strength {
+  flex: 0 0 auto;
+  padding: 3px 9px;
+  border: 1px solid hsl(var(--hue) 75% 60% / .45);
+  border-radius: 999px;
+  background: linear-gradient(90deg, hsl(var(--hue) 80% 50% / .12), hsl(var(--hue) 80% 50% / .38));
+  color: hsl(var(--hue) 90% 80%);
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+html[data-theme="light"] .strength { border-color: hsl(var(--hue) 60% 40% / .4); color: hsl(var(--hue) 85% 22%); }
+.strength-legend { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 11px; font-weight: 600; }
+.strength-legend i {
+  width: min(220px, 40vw);
+  height: 8px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, hsl(215 80% 55%), hsl(162 70% 45%), hsl(110 60% 48%), hsl(57 80% 50%), hsl(5 80% 55%));
 }
