@@ -101,6 +101,137 @@
     box.append(tags);
     return box;
   }
+  const tacticsFields = ['기물 배치', '아이템 추천', '추천 증강'];
+  function unitPhotoFallback(name) { return (Array.from(name || '?')[0] || '?'); }
+  function tacticalBoard(source, note) {
+    const cells = new Map();
+    for (const unit of Array.isArray(source) ? source : []) {
+      if (!Number.isInteger(unit?.row) || !Number.isInteger(unit?.col) ||
+          unit.row < 0 || unit.row > 3 || unit.col < 0 || unit.col > 6 || !unit.name) continue;
+      const id = unit.row * 7 + unit.col;
+      if (!cells.has(id)) cells.set(id, unit);
+    }
+    if (!cells.size) return null;
+    const box = section(tacticsFields[0], cells.size + '기물');
+    const board = el('div', 'deck-tactics-board');
+    board.setAttribute('role', 'group');
+    board.setAttribute('aria-label', '적 진영이 위쪽인 TFT 4행 배치판');
+    const top = el('div', 'deck-tactics-board-caption', '전방 · 적 진영');
+    board.append(top);
+    for (let row = 0; row < 4; row++) {
+      const strip = el('div', 'deck-tactics-row');
+      strip.setAttribute('role', 'group');
+      strip.setAttribute('aria-label', (row + 1) + '번째 줄');
+      for (let col = 0; col < 7; col++) {
+        const unit = cells.get(row * 7 + col);
+        const cell = el('div', 'deck-tactics-hex');
+        if (unit) {
+          cell.classList.add('deck-tactics-occupied');
+          cell.setAttribute('aria-label', (col + 1) + '번째 칸 · ' + unit.name);
+          const portrait = photo(unit.icon, unit.name, 'deck-tactics-hex-photo', unitPhotoFallback(unit.name));
+          if (Number.isInteger(unit.stars) && unit.stars > 0 && unit.stars <= 4) {
+            portrait.append(el('span', 'deck-tactics-stars', '★'.repeat(unit.stars)));
+          }
+          cell.append(portrait, el('span', 'deck-tactics-hex-name', unit.name));
+        } else {
+          cell.setAttribute('aria-hidden', 'true');
+          cell.append(el('span', 'deck-tactics-hex-slot'));
+        }
+        strip.append(cell);
+      }
+      board.append(strip);
+    }
+    board.append(el('div', 'deck-tactics-board-caption deck-tactics-board-caption-back', '후방 · 아군 진영'));
+    box.append(board);
+    if (note) box.append(el('p','deck-detail-note',note));
+    return box;
+  }
+  function tacticalItems(source, priority, priorityNote) {
+    const box = section(tacticsFields[1]);
+    const content = el('div', 'deck-tactics-builds');
+    for (const carrier of Array.isArray(source) ? source : []) {
+      const name = carrier?.name;
+      if (!name || !Array.isArray(carrier?.sets)) continue;
+      const builds = carrier.sets.filter(set => Array.isArray(set?.items) && set.items.some(item => item?.name));
+      if (!builds.length) continue;
+      const group = el('div', 'deck-tactics-carrier');
+      const title = el('div', 'deck-tactics-carrier-title');
+      title.append(photo(carrier.icon, name, 'deck-tactics-carrier-photo', unitPhotoFallback(name)), el('h4', '', name));
+      group.append(title);
+      const options = el('ul', 'deck-tactics-options');
+      for (const build of builds) {
+        const option = el('li', 'deck-tactics-option');
+        const label = build.label || (Number.isInteger(build.rank) && build.rank > 0 ? '추천 ' + build.rank + '순위' : '');
+        if (label) option.append(el('b', 'deck-tactics-option-label', label));
+        const items = el('ul', 'deck-tactics-items');
+        for (const item of build.items.filter(item => item?.name)) {
+          const tile = el('li');
+          tile.append(photo(item.icon, item.name, 'deck-tactics-item-photo', '◆'), el('span', '', item.name));
+          items.append(tile);
+        }
+        option.append(items);
+        options.append(option);
+      }
+      group.append(options);
+      if (carrier.note) group.append(el('p', 'deck-detail-note', carrier.note));
+      content.append(group);
+    }
+    const carousel = (Array.isArray(priority) ? priority : []).filter(item => item?.name);
+    if (carousel.length) {
+      const order = el('ol', 'deck-tactics-priority');
+      for (const [i, item] of carousel.entries()) {
+        const tile = el('li');
+        tile.append(el('span', 'deck-tactics-index', i + 1),
+          photo(item.icon, item.name, 'deck-tactics-item-photo', '◆'), el('span', '', item.name));
+        order.append(tile);
+      }
+      const label = el('h4', 'deck-tactics-subheading', '공동 선택 아이템 우선순위');
+      box.append(label, order);
+    }
+    if (!content.children.length && !carousel.length) return null;
+    if (content.children.length) box.append(content);
+    if (priorityNote) box.append(el('p','deck-detail-note',priorityNote));
+    return box;
+  }
+  function tacticalAugments(source) {
+    const box = section(tacticsFields[2]);
+    const list = el('ul', 'deck-tactics-augments');
+    for (const entry of Array.isArray(source) ? source : []) {
+      const augment = typeof entry === 'string' ? { name: entry } : entry;
+      if (!augment?.name) continue;
+      const tile = el('li');
+      tile.append(photo(augment.icon, augment.name, 'deck-tactics-augment-photo', '◇'));
+      const name = el('div');
+      name.append(el('b', '', augment.name));
+      const label = [augment.stage, augment.label].filter(Boolean).join(' · ');
+      if (label) name.append(el('small', '', label));
+      tile.append(name);
+      list.append(tile);
+    }
+    if (!list.children.length) return null;
+    box.append(list);
+    return box;
+  }
+  function tactics(detail) {
+    const extras = [
+      tacticalBoard(detail.board, detail.boardNote),
+      tacticalItems(detail.itemBuilds, detail.itemPriority, detail.priorityNote),
+      tacticalAugments(detail.augments),
+    ];
+    const box = el('div', 'deck-detail-tactics');
+    for (const extra of extras) if (extra) box.append(extra);
+    const omitted = tacticsFields.filter((_, i) => !extras[i]);
+    if (detail.loadingGuide || detail.guideFailed) {
+      const status=el('div','deck-tactics-source-note',detail.loadingGuide ? 'MetaTFT에서 배치·우선순위·증강을 불러오는 중…' : 'MetaTFT 상세 정보를 불러오지 못했어요. 원본에서 더 확인할 수 있어요.');
+      status.setAttribute('role','status');
+      box.prepend(status);
+    } else if (omitted.length) {
+      const note = el('div', 'deck-tactics-source-note');
+      note.append(el('b', '', '원본 데이터에 없는 정보'), el('span', '', omitted.join(' · ')));
+      box.append(note);
+    }
+    return box;
+  }
   function open(comp, sourceLabel, trigger = document.activeElement) {
     if (!comp || typeof comp !== 'object') return;
     dialog ||= makeDialog();
@@ -123,6 +254,10 @@
     close.addEventListener('click', () => dialog.close());
     head.append(kicker, title, close);
     card.append(head);
+    card.append(tactics(detail));
+    const overview = el('details', 'deck-detail-overview');
+    overview.append(el('summary', '', '기존 덱 요약과 운영 팁'));
+    card.append(overview);
 
     const stats = [
       ['평균 등수', comp.avgPlacement, value => value.toFixed(2) + '등'],
@@ -138,7 +273,7 @@
         stat.append(el('dt', '', label), el('dd', '', format(value)));
         dl.append(stat);
       }
-      card.append(dl);
+      overview.append(dl);
     }
 
     const body = el('div', 'deck-detail-body');
@@ -153,7 +288,7 @@
     }
     body.append(lineup);
     for (const [label, tags] of [
-      ['시너지', detail.traits || comp.traits], ['추천 증강', comp.augments],
+      ['시너지', detail.traits || comp.traits],
     ]) {
       const box = tagSection(label, tags);
       if (box) body.append(box);
@@ -183,7 +318,7 @@
     if (comp.omitted?.length) {
       body.append(el('p', 'deck-detail-note', '팀코드에는 일부 소환물이 제외돼요.'));
     }
-    card.append(body);
+    overview.append(body);
     const url = safeUrl(comp.sourceUrl);
     if (url) {
       const foot = el('footer', 'deck-detail-footer');
@@ -201,5 +336,9 @@
     card.scrollTop = 0;
     title.focus({ preventScroll: true });
   }
-  window.TftDeckDetail = { open };
+  function updateTactics(detail, trigger) {
+    if (!dialog?.open || opener!==trigger) return;
+    dialog.querySelector('.deck-detail-tactics')?.replaceWith(tactics(detail));
+  }
+  window.TftDeckDetail = { open, updateTactics };
 })();

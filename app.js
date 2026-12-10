@@ -11,6 +11,25 @@ function element(tag, text, className) {
   if (className) node.className = className;
   return node;
 }
+const metaGuideCache = new Map();
+function requestMetaGuide(comp) {
+  const {cluster,set}=comp.metaGuide;
+  const query = new URLSearchParams({cluster,comp:comp.id,set}).toString();
+  const cached=metaGuideCache.get(query);
+  if (cached && cached.expires>Date.now()) return cached.promise;
+  if (metaGuideCache.size>=60) metaGuideCache.delete(metaGuideCache.keys().next().value);
+  const promise=fetch('/api/meta-guide?'+query,{signal:AbortSignal.timeout(20000)}).then(async res=>{
+    if (!res.ok) throw new Error('상세 조회 실패');
+    const data=await res.json();
+    if (!data.detail || typeof data.detail!=='object') throw new Error('상세 데이터 없음');
+    return data.detail;
+  }).catch(error=>{
+    if(metaGuideCache.get(query)?.promise===promise) metaGuideCache.delete(query);
+    throw error;
+  });
+  metaGuideCache.set(query,{promise,expires:Date.now()+300000});
+  return promise;
+}
 function card(comp, source) {
   const li = element('li', '', source ? 'tier-item has-deck-detail' : 'tier-item');
   const header = element('div', '', 'comp-header');
@@ -19,7 +38,15 @@ function card(comp, source) {
     const trigger = element('button', comp.name, 'deck-detail-trigger');
     trigger.type = 'button';
     trigger.setAttribute('aria-haspopup', 'dialog');
-    const openDetail = () => window.TftDeckDetail?.open(comp, sources[source], trigger);
+    const openDetail = () => {
+      const modal=window.TftDeckDetail;
+      if (!modal) return;
+      if (source!=='metatft' || !comp.metaGuide || !modal.updateTactics) { modal.open(comp,sources[source],trigger); return; }
+      const basic=comp.detail || {};
+      modal.open({...comp,detail:{...basic,loadingGuide:true}},sources[source],trigger);
+      requestMetaGuide(comp).then(detail=>modal.updateTactics({...basic,...detail},trigger))
+        .catch(()=>modal.updateTactics({...basic,guideFailed:true},trigger));
+    };
     trigger.addEventListener('click', openDetail);
     li.addEventListener('click', event => {
       if (event.defaultPrevented || event.target.closest?.('a, button, input, select, textarea, label, [role="button"], [contenteditable]')) return;

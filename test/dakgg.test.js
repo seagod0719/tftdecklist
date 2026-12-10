@@ -80,3 +80,21 @@ test('DAK.GG shows ranked sample and localized traits with its verified details 
   testDeck.deckKey = 'cluster|strategy:javascript:alert(1)';
   assert.equal(parseDakgg(sample).comps[0].sourceUrl, DAKGG_URL);
 });
+
+test('DAK lists authentic build sets by core unit rank without invented positions or augment picks', () => {
+  const a = payload.metaDeckList.metaDecks[0];
+  const sample = { ...payload, refs: { ...payload.refs, items: [
+    { key: 'one', name: '아이템 1', imageUrl: 'https://cdn.lolchess.gg/one.png' },
+    { key: 'two', name: '아이템 2', imageUrl: 'https://cdn.lolchess.gg/two.png' },
+  ] }, metaDeckList: { ...payload.metaDeckList, metaDecks: [{ ...a, augments: [null, null, null], deck: {
+    augments: [null, null, null], champions: [
+      { key: 'DA_18_Ahri', coreRank: 2, items: ['two'] },
+      { key: 'DA_18_Kennen', coreRank: 1, items: ['one'] },
+    ] } }] } };
+  const { detail } = parseDakgg(sample).comps[0];
+  assert.deepEqual(detail.itemBuilds.map(x => [x.coreRank,x.id,x.sets[0].items[0].id]),
+    [[1,'DA_18_Kennen','one'],[2,'DA_18_Ahri','two']]);
+  assert.equal(detail.board, undefined);
+  assert.equal(detail.itemPriority, undefined);
+  assert.equal(detail.augments, undefined);
+});
