@@ -2,6 +2,36 @@
 .unit { width: 56px; }
 .unit-items { display: flex; justify-content: center; gap: 1px; min-height: 18px; }
 .unit .unit-items img { width: 18px; height: 18px; border-width: 0; border-radius: 4px; background: #0a1120; }
+/* Deck list: keep each lineup on one row without changing other views. */
+#comps-view .comp-units {
+  flex-wrap: nowrap;
+  gap: 3px;
+  overflow-x: auto;
+  padding-bottom: 2px;
+  scrollbar-width: thin;
+}
+#comps-view .unit {
+  flex: 0 1 46px;
+  min-width: 24px;
+  gap: 4px;
+}
+#comps-view .unit > img {
+  width: min(100%, 36px);
+  height: auto;
+  aspect-ratio: 1;
+  border-radius: 6px;
+}
+#comps-view .unit-items {
+  width: 100%;
+  min-height: 14px;
+}
+#comps-view .unit .unit-items img {
+  width: min(14px, calc((100% - 2px) / 3));
+  height: auto;
+  align-self: center;
+  aspect-ratio: 1;
+  border-radius: 3px;
+}
 .copy-btn { text-decoration: none; }
 
 .cost-1 { --cost: #8a93a3; } .cost-2 { --cost: #2aa866; } .cost-3 { --cost: #3f8cf0; } .cost-4 { --cost: #bb4fd8; } .cost-5 { --cost: #e0a526; } .cost-7 { --cost: #ea6a31; }
