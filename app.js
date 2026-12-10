@@ -11,10 +11,24 @@ function element(tag, text, className) {
   if (className) node.className = className;
   return node;
 }
-function card(comp) {
-  const li = element('li', '', 'tier-item');
+function card(comp, source) {
+  const li = element('li', '', source ? 'tier-item has-deck-detail' : 'tier-item');
   const header = element('div', '', 'comp-header');
-  header.append(element('span', comp.name));
+  if (source) {
+    const title = element('span');
+    const trigger = element('button', comp.name, 'deck-detail-trigger');
+    trigger.type = 'button';
+    trigger.setAttribute('aria-haspopup', 'dialog');
+    const openDetail = () => window.TftDeckDetail?.open(comp, sources[source], trigger);
+    trigger.addEventListener('click', openDetail);
+    li.addEventListener('click', event => {
+      if (event.defaultPrevented || event.target.closest?.('a, button, input, select, textarea, label, [role="button"], [contenteditable]')) return;
+      if (window.getSelection?.()?.toString()) return;
+      openDetail();
+    });
+    title.append(trigger);
+    header.append(title);
+  } else header.append(element('span', comp.name));
   const meta = element('span', '', 'comp-meta');
   if (Number.isFinite(comp.avgPlacement)) meta.append(element('span', `평균 ${comp.avgPlacement.toFixed(2)}등`, 'comp-note'));
   if (Number.isFinite(comp.winRate)) meta.append(element('span', `1위 ${comp.winRate.toFixed(1)}%`, 'comp-note'));
@@ -84,7 +98,7 @@ async function load(source) {
       const comps = data.comps.filter(comp => comp.tier === tier).slice(0, 10);
       const list = lists[tier];
       const hideTier = (tier === 'SS' || tier === 'S') && comps.length === 0;
-      list.replaceChildren(...(hideTier ? [] : comps.length ? comps.map(card) : [element('li', '해당 티어의 덱이 없습니다.', 'tier-item')]));
+      list.replaceChildren(...(hideTier ? [] : comps.length ? comps.map(comp => card(comp, source)) : [element('li', '해당 티어의 덱이 없습니다.', 'tier-item')]));
       list.parentElement.hidden = hideTier;
     });
     successfulSources.add(source);

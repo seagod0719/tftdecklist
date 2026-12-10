@@ -90,12 +90,13 @@ function fixture() {
     createElement: tag => new Element(tag),
     querySelectorAll: () => [],
   };
+  const openedDecks = [];
   const context = {
     document, fetch, AbortSignal, navigator: {}, location: { hash: '#comps' },
-    window: { addEventListener() {} }, setTimeout, Date, console, Promise,
+    window: { addEventListener() {}, TftDeckDetail: { open(...args) { openedDecks.push(args); } } }, setTimeout, Date, console, Promise,
   };
   runInNewContext(readFileSync(new URL('../app.js', import.meta.url), 'utf8'), context, { filename: 'app.js' });
-  return { button, time, nodes, columns, requests, context,
+  return { button, time, nodes, columns, requests, context, openedDecks,
     fail: value => { failingSource = value; },
     decks: (source, comps) => { deckData['/api/' + source] = comps; },
     defer: value => { block = value; },
@@ -196,4 +197,23 @@ test('empty upper tiers stay collapsed and return in place when decks arrive', a
   assert.equal(list('academy', 'SS').parentElement.hidden, true);
   assert.deepEqual(list('academy', 'SS').children, []);
   assert.equal(list('academy', 'S').parentElement.hidden, true);
+});
+
+test('deck cards open their own source details without stealing copy, builder, or link clicks', async () => {
+  const ui = fixture();
+  const deck = { name: '얼음 덱', tier: 'A', units: [], sourceUrl: 'https://tftacademy.com/deck' };
+  ui.decks('academy', [deck]);
+  await settled();
+  const card = ui.nodes['academy-a-list'].children[0];
+  const [title, controls] = card.children[0].children;
+  const button = title.children[0];
+  assert.equal(button.tagName, 'button');
+  assert.equal(button.attributes['aria-haspopup'], 'dialog');
+  assert.equal(controls.children.length, 2);
+  button.click();
+  assert.deepEqual(ui.openedDecks[0], [deck, 'TFT Academy', button]);
+  card.events.click({ target: { closest: () => null } });
+  assert.deepEqual(ui.openedDecks[1], [deck, 'TFT Academy', button]);
+  card.events.click({ target: { closest: () => controls.children[0] } });
+  assert.equal(ui.openedDecks.length, 2);
 });

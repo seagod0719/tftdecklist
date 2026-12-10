@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildItems, createLookup, createTeamCode, decorateComp, parseQQ, parseAcademy, qqSeasons } from '../lib/tft.js';
+import { buildItems, createLookup, createTeamCode, decorateComp, metaDeckDetail, parseQQ, parseAcademy, qqSeasons } from '../lib/tft.js';
 const lookup = createLookup({ _metadata: { set: 'TFTSet18' }, units: [
   { apiName: 'TFT18_Aphelios', assetNames: ['DA_18_Aphelios'], name: '아펠리오스', code: '3ef' },
   { apiName: 'tree', shopUnit: false },
@@ -76,4 +76,31 @@ test('hero augment deck titles use the Korean augment and unit names', () => {
   assert.equal(names.get('DA_R19_HeroAugment'), '안전 요원 (레넥톤)');
   assert.equal(names.get('DA_E19_HeroAugment'), '물린 자국 (엘리스)');
   assert.equal(names.get('DA_Other'), '기타');
+});
+
+
+test('Academy details preserve public stage excerpts, omit missing details, and bound text', () => {
+  const guide = { title: '가이드', tier: 'A', set: 19, isPublic: true, displayIndex: 1,
+    compSlug: 'test-deck', finalComp: [{ apiName: 'x' }], style: '  4-Cost   Fast 8  ', difficulty: 'MEDIUM', tips: [
+      { stage: 'Stage 2', tip: 'Build a strong board early with flexible items if possible.' },
+      { stage: 'Stage 3', tip: 'Push level six.' }, { stage: 'Stage 3', tip: 'Duplicate' },
+      { stage: 'Stage 4', tip: 'Roll for your carries.' }, { stage: 'Stage 5', tip: 'Additional tip' },
+    ] };
+  const [deck] = parseAcademy({ guides: [guide] }).comps;
+  assert.deepEqual(deck.detail, { playstyle: '4-Cost Fast 8', difficulty: 'MEDIUM', tips: [
+    { stage: 'Stage 2', text: 'Build a strong board early with flexible items…' },
+    { stage: 'Stage 3', text: 'Push level six.' },
+    { stage: 'Stage 4', text: 'Roll for your carries.' },
+  ] });
+  assert.equal(deck.sourceUrl, 'https://tftacademy.com/tierlist/comps/test-deck');
+  assert.deepEqual(parseAcademy({ guides: [{ ...guide, style: null, tips: [{ stage: 'Stage 4', tip: null }], difficulty: 4 }] }).comps[0].detail, {});
+});
+
+test('MetaTFT includes source count, levelling, and localized verified trait names', () => {
+  const lookup = { names: new Map([['TFT_A', '특성 가'], ['TFT_B', '특성 나']]) };
+  assert.deepEqual(metaDeckDetail({ levelling: 'Fast 8', overall: { count: 1250 },
+    traits_string: 'TFT_A_2, TFT_Unknown_1, TFT_B_1, TFT_A_1' }, lookup), {
+    playstyle: 'Fast 8', sampleSize: 1250, traits: ['특성 가', '특성 나'],
+  });
+  assert.deepEqual(metaDeckDetail({ overall: { count: '1250' } }, lookup), {});
 });

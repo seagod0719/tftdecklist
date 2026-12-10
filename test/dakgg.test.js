@@ -65,3 +65,18 @@ test('reject malformed source payloads instead of inventing decks', () => {
   } }));
   assert.throws(() => parseDakgg({ ...payload, metaDeckList: { ...payload.metaDeckList, queueId: 999 } }));
 });
+
+
+test('DAK.GG shows ranked sample and localized traits with its verified details link', () => {
+  const original = payload.metaDeckList.metaDecks[0];
+  const hex = '1234abcd'.repeat(8);
+  const testDeck = { ...original, deckKey: 'cluster|strategy:' + hex, plays: 120,
+    deck: { ...original.deck, traits: [{ key: 'Trait1' }, { key: 'Unknown' }, { key: 'Trait1' }] } };
+  const sample = { ...payload, refs: { ...payload.refs, traits: [{ key: 'Trait1', name: '시너지' }] },
+    metaDeckList: { ...payload.metaDeckList, metaDecks: [testDeck] } };
+  const [result] = parseDakgg(sample).comps;
+  assert.deepEqual(result.detail, { sampleSize: 120, traits: ['시너지'] });
+  assert.equal(result.sourceUrl, DAKGG_URL + '?detailDeck=' + hex);
+  testDeck.deckKey = 'cluster|strategy:javascript:alert(1)';
+  assert.equal(parseDakgg(sample).comps[0].sourceUrl, DAKGG_URL);
+});
