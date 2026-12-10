@@ -11,23 +11,23 @@ function element(tag, text, className) {
   if (className) node.className = className;
   return node;
 }
-const metaGuideCache = new Map();
-function requestMetaGuide(comp) {
-  const {cluster,set}=comp.metaGuide;
-  const query = new URLSearchParams({cluster,comp:comp.id,set}).toString();
-  const cached=metaGuideCache.get(query);
+const deckGuideCache = new Map();
+function requestDeckGuide(comp, source) {
+  const target = source==='metatft' ? ['meta-guide',{...comp.metaGuide,comp:comp.id}] : ['dak-guide',comp.dakGuide];
+  const query = '/api/'+target[0]+'?'+new URLSearchParams(target[1]).toString();
+  const cached=deckGuideCache.get(query);
   if (cached && cached.expires>Date.now()) return cached.promise;
-  if (metaGuideCache.size>=60) metaGuideCache.delete(metaGuideCache.keys().next().value);
-  const promise=fetch('/api/meta-guide?'+query,{signal:AbortSignal.timeout(20000)}).then(async res=>{
+  if (deckGuideCache.size>=60) deckGuideCache.delete(deckGuideCache.keys().next().value);
+  const promise=fetch(query,{signal:AbortSignal.timeout(20000)}).then(async res=>{
     if (!res.ok) throw new Error('상세 조회 실패');
     const data=await res.json();
     if (!data.detail || typeof data.detail!=='object') throw new Error('상세 데이터 없음');
     return data.detail;
   }).catch(error=>{
-    if(metaGuideCache.get(query)?.promise===promise) metaGuideCache.delete(query);
+    if(deckGuideCache.get(query)?.promise===promise) deckGuideCache.delete(query);
     throw error;
   });
-  metaGuideCache.set(query,{promise,expires:Date.now()+300000});
+  deckGuideCache.set(query,{promise,expires:Date.now()+300000});
   return promise;
 }
 function card(comp, source) {
@@ -41,11 +41,12 @@ function card(comp, source) {
     const openDetail = () => {
       const modal=window.TftDeckDetail;
       if (!modal) return;
-      if (source!=='metatft' || !comp.metaGuide || !modal.updateTactics) { modal.open(comp,sources[source],trigger); return; }
+      if (!modal.updateTactics || !(source==='metatft' && comp.metaGuide || source==='dakgg' && comp.dakGuide)) { modal.open(comp,sources[source],trigger); return; }
       const basic=comp.detail || {};
-      modal.open({...comp,detail:{...basic,loadingGuide:true}},sources[source],trigger);
-      requestMetaGuide(comp).then(detail=>modal.updateTactics({...basic,...detail},trigger))
-        .catch(()=>modal.updateTactics({...basic,guideFailed:true},trigger));
+      const guideSource=sources[source];
+      modal.open({...comp,detail:{...basic,loadingGuide:true,guideSource}},guideSource,trigger);
+      requestDeckGuide(comp,source).then(detail=>modal.updateTactics({...basic,...detail},trigger))
+        .catch(()=>modal.updateTactics({...basic,guideFailed:true,guideSource},trigger));
     };
     trigger.addEventListener('click', openDetail);
     li.addEventListener('click', event => {

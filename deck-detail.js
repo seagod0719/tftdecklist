@@ -127,12 +127,23 @@
         const cell = el('div', 'deck-tactics-hex');
         if (unit) {
           cell.classList.add('deck-tactics-occupied');
-          cell.setAttribute('aria-label', (col + 1) + '번째 칸 · ' + unit.name);
-          const portrait = photo(unit.icon, unit.name, 'deck-tactics-hex-photo', unitPhotoFallback(unit.name));
-          if (Number.isInteger(unit.stars) && unit.stars > 0 && unit.stars <= 4) {
-            portrait.append(el('span', 'deck-tactics-stars', '★'.repeat(unit.stars)));
-          }
+          cell.dataset.row = row;
+          cell.dataset.col = col;
+          if ([1, 2, 3, 4, 5, 7].includes(unit.cost)) cell.dataset.cost = unit.cost;
+          const stars = Number.isInteger(unit.stars) && unit.stars > 0 && unit.stars <= 4 ? unit.stars : 0;
+          const items = (Array.isArray(unit.items) ? unit.items : []).filter(item => item?.name).slice(0, 3);
+          const label = [unit.name, stars ? stars + '성' : '', ...items.map(item => item.name)].filter(Boolean).join(' · ');
+          cell.setAttribute('aria-label', (col + 1) + '번째 칸 · ' + label);
+          cell.title = label;
+          const portrait = photo(unit.icon, null, 'deck-tactics-hex-photo', unitPhotoFallback(unit.name));
           cell.append(portrait, el('span', 'deck-tactics-hex-name', unit.name));
+          if (stars) cell.append(el('span', 'deck-tactics-stars', '★'.repeat(stars)));
+          if (items.length) {
+            cell.classList.add('deck-tactics-has-items');
+            const strip = el('span', 'deck-tactics-board-items');
+            for (const item of items) strip.append(photo(item.icon, item.name, 'deck-tactics-board-item', '◆'));
+            cell.append(strip);
+          }
         } else {
           cell.setAttribute('aria-hidden', 'true');
           cell.append(el('span', 'deck-tactics-hex-slot'));
@@ -222,7 +233,7 @@
     for (const extra of extras) if (extra) box.append(extra);
     const omitted = tacticsFields.filter((_, i) => !extras[i]);
     if (detail.loadingGuide || detail.guideFailed) {
-      const status=el('div','deck-tactics-source-note',detail.loadingGuide ? 'MetaTFT에서 배치·우선순위·증강을 불러오는 중…' : 'MetaTFT 상세 정보를 불러오지 못했어요. 원본에서 더 확인할 수 있어요.');
+      const status=el('div','deck-tactics-source-note',detail.loadingGuide ? (detail.guideSource || '원본')+'에서 상세 정보를 불러오는 중…' : '원본 상세 정보를 불러오지 못했어요. 원본 사이트에서 더 확인할 수 있어요.');
       status.setAttribute('role','status');
       box.prepend(status);
     } else if (omitted.length) {
