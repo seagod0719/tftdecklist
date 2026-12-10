@@ -82,7 +82,10 @@ async function load(source) {
     note.textContent = `${data.set}${data.patch ? ` · 패치 ${data.patch}` : ''} · ${data.comps.length}개 덱 수집 · ${displayTiers.join('/')} 각각 최대 10개 표시 · ${new Date(data.fetchedAt).toLocaleString('ko-KR')}\n${data.tierNote}`;
     displayTiers.forEach(tier => {
       const comps = data.comps.filter(comp => comp.tier === tier).slice(0, 10);
-      lists[tier].replaceChildren(...(comps.length ? comps.map(card) : [element('li', '해당 티어의 덱이 없습니다.', 'tier-item')]));
+      const list = lists[tier];
+      const hideTier = (tier === 'SS' || tier === 'S') && comps.length === 0;
+      list.replaceChildren(...(hideTier ? [] : comps.length ? comps.map(card) : [element('li', '해당 티어의 덱이 없습니다.', 'tier-item')]));
+      list.parentElement.hidden = hideTier;
     });
     successfulSources.add(source);
     return { source, ok: true };

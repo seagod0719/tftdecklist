@@ -56,11 +56,14 @@ function fixture() {
     for (const tier of tiers) {
       const list = new Element('ul');
       list.column = column;
+      list.parentElement = new Element();
+      list.parentElement.hidden = tier === 'ss' || tier === 's';
       nodes[`${source}-${tier}-list`] = list;
     }
   }
   const requests = [];
   let failingSource = null;
+  const deckData = {};
   let block = null;
   const fetch = async (url, options) => {
     requests.push({ url, options });
@@ -75,7 +78,7 @@ function fixture() {
           fetchedAt: '2026-10-26T09:01:00Z', method: '테스트 집계',
         }
         : {
-          set: 'TFTSet18', comps: [], tierNote: 'Test', fetchedAt: '2026-10-26T09:00:00Z',
+          set: 'TFTSet18', comps: deckData[url] || [], tierNote: 'Test', fetchedAt: '2026-10-26T09:00:00Z',
         },
     };
   };
@@ -94,6 +97,7 @@ function fixture() {
   runInNewContext(readFileSync(new URL('../app.js', import.meta.url), 'utf8'), context, { filename: 'app.js' });
   return { button, time, nodes, columns, requests, context,
     fail: value => { failingSource = value; },
+    decks: (source, comps) => { deckData['/api/' + source] = comps; },
     defer: value => { block = value; },
   };
 }
@@ -160,4 +164,36 @@ test('both refresh buttons use the same shared page-hero and hero-actions layout
   assert.ok(headers.every(header => header.includes('class="retry-btn comps-refresh-btn"')));
   assert.match(css, /\.page-hero\s*\{\s*align-items:\s*flex-start;/);
   assert.match(css, /#recent-wins-view\s*\{\s*padding:\s*36px clamp\(18px, 2\.6vw, 42px\) 56px;/);
+});
+
+test('empty upper tiers stay collapsed and return in place when decks arrive', async () => {
+  const ui = fixture();
+  const list = (source, tier) => ui.nodes[`${source}-${tier.toLowerCase()}-list`];
+  const deck = (tier) => ({ name: `${tier} test deck`, tier, units: [], sourceUrl: '#comps' });
+  assert.equal(list('metatft', 'SS').parentElement.hidden, true, 'hidden during initial load');
+  for (const source of ['metatft', 'academy', 'dakgg']) ui.decks(source, [deck('A')]);
+  await settled();
+  for (const source of ['metatft', 'academy', 'dakgg']) {
+    assert.equal(list(source, 'S').parentElement.hidden, true);
+    assert.deepEqual(list(source, 'S').children, []);
+    assert.equal(list(source, 'A').parentElement.hidden, false);
+    assert.equal(list(source, 'A').children.length, 1);
+  }
+  assert.equal(list('academy', 'SS').parentElement.hidden, true);
+  ui.decks('academy', [deck('SS'), deck('S'), deck('A')]);
+  await ui.button.click();
+  for (const tier of ['SS','S','A']) {
+    assert.equal(list('academy', tier).parentElement.hidden, false);
+    assert.equal(list('academy', tier).children.length, 1);
+  }
+  assert.equal(list('metatft', 'S').parentElement.hidden, true, 'sources are independent');
+  ui.fail('academy');
+  await ui.button.click();
+  assert.equal(list('academy', 'SS').parentElement.hidden, false, 'failed refresh preserves prior data');
+  ui.fail(null);
+  ui.decks('academy', [deck('A')]);
+  await ui.button.click();
+  assert.equal(list('academy', 'SS').parentElement.hidden, true);
+  assert.deepEqual(list('academy', 'SS').children, []);
+  assert.equal(list('academy', 'S').parentElement.hidden, true);
 });
